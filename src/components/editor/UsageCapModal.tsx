@@ -50,7 +50,7 @@ export function UsageCapModal({ budgetStatus, isLoggedIn, onClose, onSignUp }: U
             </>
           )}
           <p className="usage-cap-tip">
-            You can also add your own Anthropic API key in Editor settings to use the editor without limits.
+            The allowance is free. If you would rather not wait, you can add your own Anthropic API key in Editor settings. That is optional, and Anthropic bills you for it directly. Poetry Editor never charges you.
           </p>
         </div>
         <div className="usage-cap-actions">

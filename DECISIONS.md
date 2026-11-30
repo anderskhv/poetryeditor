@@ -30,3 +30,7 @@
 
 | 2026-09-09 | Bind save drains and completion updates to loaded poem navigation sessions | architecture | No | Authorized corruption bug fix; stops delayed saves crossing poem identities without database changes. |
 | 2026-09-28 | Add PDF sharing using browser print rendering to poem and collection Share dialogs | design | No | Requested sharing option; preserves Unicode and emphasis without a dependency or schema change. |
+| 2026-11-30 | Make /api/anthropic the only writer of editor_usage; browser stops recording signed-in usage | architecture | No | Authorized bug fix: every call was counted twice, cutting users off at half the $5 cap. No schema change. |
+| 2026-11-30 | Reword the cap message and API-key hint as a free monthly allowance; own key described as optional and billed by Anthropic | content | No | A user read the old message plus the Anthropic console link as a $5 bill from us. UI copy within the established pattern. |
+| 2026-11-30 | Drop the editor_usage insert/update RLS policies for authenticated users | architecture | Yes | Users can still edit their own usage row from the browser. That is a Supabase schema change, so it needs Anders's approval. |
+| 2026-11-30 | Offer a cost-covering payment option to heavy users | spend | Yes | Changes the freemium pricing model and needs Stripe. Waiting on whether the user who asked wants it. |

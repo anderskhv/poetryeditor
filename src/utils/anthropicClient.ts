@@ -68,7 +68,7 @@ export function describeProxyError(status: number, body: string): string {
   if (typed === 'byok_rejected') return BYOK_REJECTED_MESSAGE;
   if (typed === 'invalid_session') return typedMessage || 'Your session has expired. Please sign in again.';
   if (typed === 'auth_required') return typedMessage || NO_AUTH_MESSAGE;
-  if (typed === 'cap_exceeded') return typedMessage || 'Monthly cap reached. Add your own Anthropic API key in Editor settings to keep going.';
+  if (typed === 'cap_exceeded') return typedMessage || "You've used this month's free AI allowance. It renews on the 1st. If you'd rather not wait, you can add your own Anthropic API key in Editor settings (optional, and billed to you by Anthropic).";
   if (typed === 'guest_cap_reached') return typedMessage || 'You\'ve used your free messages. Create a free account to keep going.';
   if (typed === 'misconfigured') return 'The AI editor is temporarily unavailable. Please try again in a few minutes.';
 

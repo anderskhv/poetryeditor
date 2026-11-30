@@ -287,7 +287,7 @@ export function EditorChat({
           <div className="editor-settings-section">
             <label className="editor-settings-label">Anthropic API Key</label>
             <p className="editor-settings-hint">
-              {existingKey ? 'Key configured. Enter a new one to replace it.' : 'Add your own key to bypass usage limits. Get one at console.anthropic.com.'}
+              {existingKey ? 'Key configured. Enter a new one to replace it.' : 'Optional. Your monthly AI allowance is free. With your own key there is no monthly limit, and Anthropic bills you directly for what you use (console.anthropic.com).'}
             </p>
             <div className="editor-api-key-row">
               <input

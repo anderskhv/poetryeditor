@@ -338,7 +338,7 @@ const handler = async (context: PagesContext): Promise<Response> => {
         if (used >= REGISTERED_CAP_CENTS) {
           return jsonError(
             429,
-            'Monthly cap reached. Add your own Anthropic API key in Editor settings to keep going.',
+            "You've used this month's free AI allowance. It renews on the 1st. If you'd rather not wait, you can add your own Anthropic API key in Editor settings (optional, and billed to you by Anthropic).",
             'cap_exceeded',
           );
         }

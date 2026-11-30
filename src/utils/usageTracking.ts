@@ -47,9 +47,10 @@ export function calculateCostCents(
   return Math.round((inputCost + outputCost) * 100) / 100; // round to 0.01 cent
 }
 
+// UTC, to match the month key the /api/anthropic proxy writes.
 function getCurrentMonthKey(): string {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 // ── Custom API key check ──
@@ -131,53 +132,10 @@ export function isGuestCapExceeded(): boolean {
 }
 
 // ── Registered user usage (Supabase) ──
-
-export async function recordRegisteredUsage(
-  userId: string,
-  supabase: SupabaseClient | null,
-  model: string,
-  inputTokens: number,
-  outputTokens: number,
-): Promise<void> {
-  if (!supabase || !userId) return;
-  const costCents = calculateCostCents(model, inputTokens, outputTokens);
-  const monthKey = getCurrentMonthKey();
-
-  try {
-    // Upsert: increment cost for this month
-    const { data: existing } = await supabase
-      .from('editor_usage')
-      .select('id, cost_cents')
-      .eq('user_id', userId)
-      .eq('month_key', monthKey)
-      .maybeSingle();
-
-    if (existing) {
-      await supabase
-        .from('editor_usage')
-        .update({
-          cost_cents: existing.cost_cents + costCents,
-          input_tokens: (existing as Record<string, number>).input_tokens + inputTokens,
-          output_tokens: (existing as Record<string, number>).output_tokens + outputTokens,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existing.id);
-    } else {
-      await supabase
-        .from('editor_usage')
-        .insert({
-          user_id: userId,
-          month_key: monthKey,
-          model,
-          input_tokens: inputTokens,
-          output_tokens: outputTokens,
-          cost_cents: costCents,
-        });
-    }
-  } catch (err) {
-    console.error('Failed to record usage:', err);
-  }
-}
+//
+// The /api/anthropic proxy is the only writer of `editor_usage`. It records
+// every platform-key call for signed-in users. The browser only reads the
+// total, so a call is never counted twice.
 
 export async function getRegisteredUsedCents(
   userId: string,
@@ -271,7 +229,7 @@ export async function checkBudget(
 
 export async function recordUsage(
   user: User | null,
-  supabase: SupabaseClient | null,
+  _supabase: SupabaseClient | null,
   model: string,
   inputTokens: number,
   outputTokens: number,
@@ -280,12 +238,9 @@ export async function recordUsage(
 
   if (!user) {
     recordGuestUsage(model, inputTokens, outputTokens);
-  } else {
-    const admin = await isUserAdmin(user.id, supabase);
-    if (!admin) {
-      await recordRegisteredUsage(user.id, supabase, model, inputTokens, outputTokens);
-    }
   }
+  // Signed-in usage is recorded server-side by /api/anthropic. Writing it
+  // here as well counted every call twice and cut users off at half their cap.
 }
 
 // ── Export constants for UI ──
