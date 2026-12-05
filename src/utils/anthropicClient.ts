@@ -13,6 +13,37 @@ import { getLocalApiKey } from './editorStorage';
 
 export const ANTHROPIC_PROXY_URL = '/api/anthropic';
 
+/** Coaching, synthesis, and editorial reports. */
+export const SONNET_MODEL = 'claude-sonnet-5-5';
+/** Specialists, extraction, and the analysis pass. */
+export const HAIKU_MODEL = 'claude-haiku-5-5';
+
+/**
+ * Both models think before answering, and thinking counts toward max_tokens.
+ * Effort sets how much: readings of a poem get more than extraction work.
+ */
+export const SONNET_OUTPUT_CONFIG = { effort: 'medium' } as const;
+export const HAIKU_OUTPUT_CONFIG = { effort: 'low' } as const;
+
+export const REFUSAL_MESSAGE =
+  'The editor declined to respond to this request. Try rephrasing your question.';
+
+/**
+ * Read the answer from a non-streaming Messages response. A response can
+ * open with thinking blocks, so the text is found by block type, never by
+ * position. Throws when the model declined the request.
+ */
+export function extractResponseText(result: {
+  stop_reason?: string;
+  content?: Array<{ type?: string; text?: string }>;
+}): string {
+  if (result.stop_reason === 'refusal') throw new Error(REFUSAL_MESSAGE);
+  return (result.content || [])
+    .filter(block => block.type === 'text' && typeof block.text === 'string')
+    .map(block => block.text)
+    .join('');
+}
+
 /**
  * Build headers for the proxy call.
  *

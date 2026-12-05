@@ -30,3 +30,4 @@
 
 | 2026-09-09 | Bind save drains and completion updates to loaded poem navigation sessions | architecture | No | Authorized corruption bug fix; stops delayed saves crossing poem identities without database changes. |
 | 2026-09-28 | Add PDF sharing using browser print rendering to poem and collection Share dialogs | design | No | Requested sharing option; preserves Unicode and emphasis without a dependency or schema change. |
+| 2026-12-05 | Migrate AI editor from retired Sonnet 4.5 and Haiku 4.5 to Sonnet 5.5 and Haiku 5.5; set effort (Sonnet medium, Haiku low); raise proxy output ceiling 4096 to 8192 | architecture | No | Production chat was down after the Sonnet 4.5 retirement. Per-token prices fell, dollar caps unchanged; effort levels and ceiling are untested against live traffic and flagged to Anders. |

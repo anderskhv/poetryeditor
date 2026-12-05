@@ -20,8 +20,7 @@ export interface CollectionContext {
 }
 
 // Rough character budget for collection context in the system prompt.
-// Sonnet 4.5 has a 200k token context; we want to leave plenty of room
-// for conversation history. ~40k chars ≈ ~10k tokens is a safe budget.
+// Leave plenty of room in the model's context for conversation history. ~40k chars ≈ ~10k tokens is a safe budget.
 const COLLECTION_CHAR_BUDGET = 40_000;
 
 /**

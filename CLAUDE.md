@@ -199,7 +199,7 @@ The AI editor has two systems: per-poem coaching (chat) and collection-level edi
 
 **Per-Poem Coaching** (`EditorChat` + `useEditorChat`):
 - Rendered in the right sidebar of the main editor
-- Uses Claude Sonnet 4.5 for streaming responses
+- Uses Claude Sonnet 5.5 for streaming responses
 - Manages conversations per poem or per collection
 - Budget tracking via `usageTracking.ts`
 - Memory system via `useEditorMemory` (learnings, settings, summaries)
@@ -221,7 +221,7 @@ The AI editor has two systems: per-poem coaching (chat) and collection-level edi
 
 **API Configuration:**
 - Uses `anthropic-dangerous-direct-browser-access` header for browser-direct API calls
-- Models: Haiku 4.5 for parallel analysis, Sonnet 4.5 for streaming synthesis
+- Models: Haiku 5.5 for parallel analysis, Sonnet 5.5 for streaming synthesis (IDs live in `src/utils/anthropicClient.ts`)
 - API key: stored in localStorage (`editor:apiKey`) or env var (`VITE_ANTHROPIC_API_KEY`)
 - SSE streaming for Sonnet calls
 
@@ -531,3 +531,11 @@ Pattern: Any action that depends on async-fetched state must guard against the s
 **[Poem navigation saves 2026-09-09]**: A cloud save drain belongs to a stable loaded poem/user navigation session. Check that identity before and after every awaited write and before applying saved/error state. Stop stale drains before reading the newly selected editor; never let an old write completion replace a newly loaded baseline. Explicit save calls must match the loaded target. Sidebar selections waiting on a save honor the latest click only.
 
 **[PDF sharing 2026-09-28]**: The poem and collection Share dialogs offer Share as PDF through a clean browser print view (choose Save as PDF). Preserve editor emphasis and line breaks; escape all user content. Collection poems print in section/order sequence with one poem starting per page. This does not create a public share link.
+
+**[Model migration 2026-12-05]**: Chat failed on every request because `claude-sonnet-4-5-20250929` was retired on 2026-11-30.
+
+- Models are `claude-sonnet-5-5` and `claude-haiku-5-5`, defined once in `src/utils/anthropicClient.ts`. Pricing tables in `usageTracking.ts` and `functions/api/anthropic.ts` must list the same IDs, and the proxy allowlist is built from its pricing table.
+- Both models think by default and thinking counts toward `max_tokens`. Every request sets `output_config.effort` (Sonnet `medium`, Haiku `low`). Read replies with `extractResponseText` (text blocks by type), never `content[0].text`.
+- `stop_reason: "refusal"` is surfaced as an error message, not an empty reply.
+- The proxy rewrites retired model IDs to their replacements so tabs on an old bundle keep working, and caps `max_tokens` at 8192.
+- No sampling parameters, assistant prefills, or `thinking: disabled` on these models (all return 400).

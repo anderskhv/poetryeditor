@@ -2,15 +2,22 @@
  * Editor API — direct Anthropic API integration with streaming.
  *
  * No SDK dependency. Uses fetch + ReadableStream for minimal bundle impact.
- * Models: Sonnet 4.5 for coaching, Haiku 4.5 for cheap extraction tasks.
+ * Models: Sonnet for coaching, Haiku for cheap extraction tasks.
  */
 
 import type { StreamCallbacks, TokenUsage } from '../types/editor';
 import { getLocalApiKey } from './editorStorage';
-import { ANTHROPIC_PROXY_URL, getProxyHeaders, describeProxyError } from './anthropicClient';
-
-const COACHING_MODEL = 'claude-sonnet-4-5-20250929';
-const EXTRACTION_MODEL = 'claude-haiku-4-5-20251001';
+import {
+  ANTHROPIC_PROXY_URL,
+  getProxyHeaders,
+  describeProxyError,
+  extractResponseText,
+  SONNET_MODEL as COACHING_MODEL,
+  HAIKU_MODEL as EXTRACTION_MODEL,
+  SONNET_OUTPUT_CONFIG,
+  HAIKU_OUTPUT_CONFIG,
+  REFUSAL_MESSAGE,
+} from './anthropicClient';
 
 /**
  * Send a coaching message with streaming response.
@@ -34,6 +41,7 @@ export async function streamCoachingMessage(
       body: JSON.stringify({
         model: COACHING_MODEL,
         max_tokens: maxTokens || 4096,
+        output_config: SONNET_OUTPUT_CONFIG,
         stream: true,
         system: [
           {
@@ -67,6 +75,7 @@ export async function streamCoachingMessage(
     let buffer = '';
     let inputTokens = 0;
     let outputTokens = 0;
+    let refused = false;
 
     let isReading = true;
     while (isReading) {
@@ -100,6 +109,7 @@ export async function streamCoachingMessage(
           } else if (event.type === 'message_delta' && event.usage) {
             // Output tokens come in message_delta at end of stream
             outputTokens = event.usage.output_tokens || 0;
+            if (event.delta?.stop_reason === 'refusal') refused = true;
           } else if (event.type === 'message_stop') {
             // Stream complete — emit usage
             if (callbacks.onUsage && (inputTokens > 0 || outputTokens > 0)) {
@@ -113,6 +123,11 @@ export async function streamCoachingMessage(
           // Skip unparseable lines
         }
       }
+    }
+
+    if (refused && !fullResponse) {
+      callbacks.onError(new Error(REFUSAL_MESSAGE));
+      return;
     }
 
     callbacks.onDone(fullResponse);
@@ -147,7 +162,8 @@ export async function callExtractionModel(
     headers,
     body: JSON.stringify({
       model: EXTRACTION_MODEL,
-      max_tokens: 512,
+      max_tokens: 2048,
+      output_config: HAIKU_OUTPUT_CONFIG,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }],
     }),
@@ -159,6 +175,7 @@ export async function callExtractionModel(
   }
 
   const result = await response.json();
+  const text = extractResponseText(result);
 
   // Report usage if callback is set
   if (_onExtractionUsage && result.usage) {
@@ -169,7 +186,7 @@ export async function callExtractionModel(
     });
   }
 
-  return result.content?.[0]?.text || '';
+  return text;
 }
 
 /**

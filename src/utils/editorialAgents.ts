@@ -23,9 +23,16 @@ import type {
   TokenUsage,
 } from '../types/editor';
 import type { PoemStatus } from '../types/collection';
-import { ANTHROPIC_PROXY_URL, getProxyHeaders, describeProxyError } from './anthropicClient';
+import {
+  ANTHROPIC_PROXY_URL,
+  getProxyHeaders,
+  describeProxyError,
+  extractResponseText,
+  SONNET_MODEL,
+  SONNET_OUTPUT_CONFIG,
+  REFUSAL_MESSAGE,
+} from './anthropicClient';
 
-const SONNET_MODEL = 'claude-sonnet-4-5-20250929';
 /** Parallel editor calls */
 const EDITOR_MODEL = SONNET_MODEL;
 
@@ -56,6 +63,7 @@ async function callEditor(
     body: JSON.stringify({
       model: EDITOR_MODEL,
       max_tokens: maxTokens,
+      output_config: SONNET_OUTPUT_CONFIG,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }],
     }),
@@ -69,7 +77,7 @@ async function callEditor(
 
   const result = await response.json();
   return {
-    text: result.content?.[0]?.text || '',
+    text: extractResponseText(result),
     usage: {
       inputTokens: result.usage?.input_tokens || 0,
       outputTokens: result.usage?.output_tokens || 0,
@@ -94,6 +102,7 @@ export async function streamSonnet(
     body: JSON.stringify({
       model: SONNET_MODEL,
       max_tokens: maxTokens,
+      output_config: SONNET_OUTPUT_CONFIG,
       stream: true,
       system: [
         {
@@ -124,6 +133,7 @@ export async function streamSonnet(
   let buffer = '';
   let inputTokens = 0;
   let outputTokens = 0;
+  let refused = false;
 
   try {
     let isReading = true;
@@ -152,6 +162,7 @@ export async function streamSonnet(
             inputTokens = event.message.usage.input_tokens || 0;
           } else if (event.type === 'message_delta' && event.usage) {
             outputTokens = event.usage.output_tokens || 0;
+            if (event.delta?.stop_reason === 'refusal') refused = true;
           } else if (event.type === 'message_stop') {
             if (callbacks.onUsage && (inputTokens > 0 || outputTokens > 0)) {
               callbacks.onUsage({ model: SONNET_MODEL, inputTokens, outputTokens });
@@ -164,6 +175,10 @@ export async function streamSonnet(
           // Skip unparseable
         }
       }
+    }
+    if (refused && !fullResponse) {
+      callbacks.onError(new Error(REFUSAL_MESSAGE));
+      return;
     }
     callbacks.onDone(fullResponse);
   } catch (err) {

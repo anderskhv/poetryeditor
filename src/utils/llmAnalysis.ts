@@ -7,9 +7,14 @@
  */
 
 import type { LLMAnalysisResult } from '../types/editor';
-import { ANTHROPIC_PROXY_URL, getProxyHeaders, describeProxyError } from './anthropicClient';
-
-const ANALYSIS_MODEL = 'claude-haiku-4-5-20251001';
+import {
+  ANTHROPIC_PROXY_URL,
+  getProxyHeaders,
+  describeProxyError,
+  extractResponseText,
+  HAIKU_MODEL as ANALYSIS_MODEL,
+  HAIKU_OUTPUT_CONFIG,
+} from './anthropicClient';
 
 /** Compact summary of client-side analysis sent to Haiku */
 export interface ClientAnalysisSummary {
@@ -89,7 +94,8 @@ export async function callLLMAnalysis(
     headers,
     body: JSON.stringify({
       model: ANALYSIS_MODEL,
-      max_tokens: 1024,
+      max_tokens: 4096,
+      output_config: HAIKU_OUTPUT_CONFIG,
       system,
       messages: [{ role: 'user', content: user }],
     }),
@@ -101,7 +107,7 @@ export async function callLLMAnalysis(
   }
 
   const apiResult = await response.json();
-  const rawText = apiResult.content?.[0]?.text || '';
+  const rawText = extractResponseText(apiResult);
   const usage = {
     inputTokens: apiResult.usage?.input_tokens || 0,
     outputTokens: apiResult.usage?.output_tokens || 0,

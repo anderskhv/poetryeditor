@@ -11,9 +11,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { LLMAnalysisResult, LLMAnalysisState } from '../types/editor';
 import { callLLMAnalysis, type ClientAnalysisSummary } from '../utils/llmAnalysis';
 import { checkBudget, recordUsage } from '../utils/usageTracking';
+import { HAIKU_MODEL as ANALYSIS_MODEL } from '../utils/anthropicClient';
 
 const DEBOUNCE_MS = 3000;
-const ANALYSIS_MODEL = 'claude-haiku-4-5-20251001';
 
 /** Simple string hash for cache keying */
 function hashPoemText(text: string): string {

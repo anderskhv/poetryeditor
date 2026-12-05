@@ -13,8 +13,8 @@ import { getLocalApiKey } from './editorStorage';
 // ── Pricing (cents per million tokens) ──
 
 const PRICING = {
-  'claude-sonnet-4-5-20250929': { inputPerMillion: 300, outputPerMillion: 1500 },
-  'claude-haiku-4-5-20251001': { inputPerMillion: 80, outputPerMillion: 400 },
+  'claude-sonnet-5-5': { inputPerMillion: 200, outputPerMillion: 1000 },
+  'claude-haiku-5-5': { inputPerMillion: 10, outputPerMillion: 50 },
 } as const;
 
 type ModelId = keyof typeof PRICING;

@@ -25,10 +25,17 @@ import type {
   TokenUsage,
   StreamCallbacks,
 } from '../types/editor';
-import { ANTHROPIC_PROXY_URL, getProxyHeaders, describeProxyError } from './anthropicClient';
-
-const SONNET_MODEL = 'claude-sonnet-4-5-20250929';
-const HAIKU_MODEL = 'claude-haiku-4-5-20251001';
+import {
+  ANTHROPIC_PROXY_URL,
+  getProxyHeaders,
+  describeProxyError,
+  extractResponseText,
+  SONNET_MODEL,
+  HAIKU_MODEL,
+  SONNET_OUTPUT_CONFIG,
+  HAIKU_OUTPUT_CONFIG,
+  REFUSAL_MESSAGE,
+} from './anthropicClient';
 
 /** Non-streaming call to a model (used for Haiku specialists) */
 async function callModel(
@@ -47,6 +54,7 @@ async function callModel(
     body: JSON.stringify({
       model,
       max_tokens: maxTokens,
+      output_config: model === SONNET_MODEL ? SONNET_OUTPUT_CONFIG : HAIKU_OUTPUT_CONFIG,
       system: systemPrompt,
       messages: messages.map(m => ({ role: m.role, content: m.content })),
     }),
@@ -60,7 +68,7 @@ async function callModel(
 
   const result = await response.json();
   return {
-    text: result.content?.[0]?.text || '',
+    text: extractResponseText(result),
     usage: {
       inputTokens: result.usage?.input_tokens || 0,
       outputTokens: result.usage?.output_tokens || 0,
@@ -85,6 +93,7 @@ async function streamModel(
     body: JSON.stringify({
       model: SONNET_MODEL,
       max_tokens: maxTokens,
+      output_config: SONNET_OUTPUT_CONFIG,
       stream: true,
       system: [
         {
@@ -115,6 +124,7 @@ async function streamModel(
   let buffer = '';
   let inputTokens = 0;
   let outputTokens = 0;
+  let refused = false;
 
   try {
     let isReading = true;
@@ -143,6 +153,7 @@ async function streamModel(
             inputTokens = event.message.usage.input_tokens || 0;
           } else if (event.type === 'message_delta' && event.usage) {
             outputTokens = event.usage.output_tokens || 0;
+            if (event.delta?.stop_reason === 'refusal') refused = true;
           } else if (event.type === 'message_stop') {
             if (callbacks.onUsage && (inputTokens > 0 || outputTokens > 0)) {
               callbacks.onUsage({ model: SONNET_MODEL, inputTokens, outputTokens });
@@ -155,6 +166,10 @@ async function streamModel(
           // Skip unparseable
         }
       }
+    }
+    if (refused && !fullResponse) {
+      callbacks.onError(new Error(REFUSAL_MESSAGE));
+      return;
     }
     callbacks.onDone(fullResponse);
   } catch (err) {
@@ -521,7 +536,7 @@ export async function runPerPoemAgents(
         SONNET_MODEL,
         synthPrompt,
         [{ role: 'user', content: 'Produce the supplementary sections now.' }],
-        2048,
+        4096,
         signal,
       );
 
@@ -560,7 +575,7 @@ async function runHaikuAgent(
       HAIKU_MODEL,
       prompt,
       [{ role: 'user', content: 'Analyze the poem now.' }],
-      1024,
+      2048,
       signal,
     );
     return {
@@ -615,7 +630,7 @@ export async function runLearningExtractor(
       HAIKU_MODEL,
       'You extract factual observations about poets from conversations. Return ONLY valid JSON arrays.',
       [{ role: 'user', content: prompt }],
-      512,
+      2048,
     );
 
     const jsonStr = result.text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
@@ -655,7 +670,7 @@ export async function runSessionSummary(
         role: 'user',
         content: `Summarize the key discussion points about "${poemTitle}" in 2-3 sentences. Focus on what feedback was given, what the poet engaged with, and any revision plans.\n\nCONVERSATION:\n${conversationText}`,
       }],
-      256,
+      1024,
     );
 
     return result.text.trim();

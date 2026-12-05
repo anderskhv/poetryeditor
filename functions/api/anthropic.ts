@@ -32,13 +32,23 @@ const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
 
 const PRICING: Record<string, { in: number; out: number }> = {
-  'claude-sonnet-4-5-20250929': { in: 300, out: 1500 },
-  'claude-haiku-4-5-20251001': { in: 80, out: 400 },
+  'claude-sonnet-5-5': { in: 200, out: 1000 },
+  'claude-haiku-5-5': { in: 10, out: 50 },
+};
+
+/**
+ * Retired model IDs still sent by browser tabs running an older bundle.
+ * They are rewritten to the current model so those tabs keep working.
+ */
+const RETIRED_MODELS: Record<string, string> = {
+  'claude-sonnet-4-5-20250929': 'claude-sonnet-5-5',
+  'claude-haiku-4-5-20251001': 'claude-haiku-5-5',
 };
 
 const ALLOWED_MODELS = new Set(Object.keys(PRICING));
 const MAX_REQUEST_BYTES = 400_000;
-const MAX_OUTPUT_TOKENS = 4096;
+/** Thinking counts toward this ceiling as well as the visible reply. */
+const MAX_OUTPUT_TOKENS = 8192;
 const MAX_MESSAGES = 40;
 const REGISTERED_CAP_CENTS = 500;
 
@@ -266,7 +276,9 @@ const handler = async (context: PagesContext): Promise<Response> => {
     return jsonError(400, 'Invalid JSON body');
   }
 
-  const model = typeof body.model === 'string' ? body.model : '';
+  const requestedModel = typeof body.model === 'string' ? body.model : '';
+  const model = RETIRED_MODELS[requestedModel] ?? requestedModel;
+  body.model = model;
   if (!ALLOWED_MODELS.has(model)) {
     return jsonError(400, 'Unsupported model for Poetry Editor.', 'unsupported_model');
   }
